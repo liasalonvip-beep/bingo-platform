@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  username    String   @unique
+  password    String
+  role        Role     @default(PLAYER)
+  coins       Float    @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  gameParticipations GameParticipation[]
+  transactions       Transaction[]
+  withdrawalRequests WithdrawalRequest[]
+
+  @@map("users")
+}
+
+model Room {
+  id          String     @id @default(uuid())
+  name        String
+  bingoType   BingoType
+  entryCost   Float
+  prizeAmount Float
+  maxPlayers  Int        @default(20)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  games Game[]
+
+  @@map("rooms")
+}
+
+model Game {
+  id          String      @id @default(uuid())
+  roomId      String
+  status      GameStatus  @default(WAITING)
+  drawnBalls  Int[]
+  winnerId    String?
+  prizeAmount Float
+  startedAt   DateTime?
+  endedAt     DateTime?
+  createdAt   DateTime    @default(now())
+
+  // Relations
+  room          Room                @relation(fields: [roomId], references: [id])
+  participants  GameParticipation[]
+
+  @@map("games")
+}
+
+model GameParticipation {
+  id       String @id @default(uuid())
+  userId   String
+  gameId   String
+  cardData Json   // Bingo card numbers
+  hasWon   Boolean @default(false)
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+  game Game @relation(fields: [gameId], references: [id])
+
+  @@unique([userId, gameId])
+  @@map("game_participations")
+}
+
+model Transaction {
+  id          String          @id @default(uuid())
+  userId      String
+  type        TransactionType
+  amount      Float
+  description String
+  createdAt   DateTime        @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("transactions")
+}
+
+model WithdrawalRequest {
+  id        String            @id @default(uuid())
+  userId    String
+  amount    Float
+  status    WithdrawalStatus  @default(PENDING)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("withdrawal_requests")
+}
+
+enum Role {
+  ADMIN
+  PLAYER
+}
+
+enum BingoType {
+  TRADITIONAL    // Cartón completo
+  HORIZONTAL     // Línea horizontal
+  VERTICAL       // Línea vertical
+  FOUR_CORNERS   // Cuatro esquinas
+  DIAGONAL       // Diagonal (X)
+  T_PATTERN      // Patrón T
+  FRAME          // Marco (bordes)
+}
+
+enum GameStatus {
+  WAITING
+  IN_PROGRESS
+  FINISHED
+  CANCELLED
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  GAME_ENTRY
+  GAME_WIN
+  ADMIN_ADJUSTMENT
+}
+
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
